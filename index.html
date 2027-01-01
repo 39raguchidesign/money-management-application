@@ -1,0 +1,1030 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="貯金ノート">
+  <title>貯金ノート</title>
+  <!-- シンプルなSVGファビコン（ホーム画面アイコン兼用） -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%234f46e5'/%3E%3Cpath d='M30 68h40M30 50h40M50 28v40M37 39l13-11 13 11' stroke='white' stroke-width='7' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E">
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%234f46e5'/%3E%3Cpath d='M30 68h40M30 50h40M50 28v40M37 39l13-11 13 11' stroke='white' stroke-width='7' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E">
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Noto Sans JP -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    /* トーストアニメーション */
+    @keyframes slideUpFade {
+      0% { opacity: 0; transform: translate(-50%, 16px); }
+      100% { opacity: 1; transform: translate(-50%, 0); }
+    }
+    .toast-enter {
+      animation: slideUpFade 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    /* カスタムスクロールバー */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased pb-16">
+  <!-- メインコンテナ -->
+  <div class="max-w-2xl mx-auto px-4 sm:px-6 pt-5 sm:pt-8">
+
+    <!-- ヘッダー -->
+    <header class="flex items-center justify-between mb-6">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shadow-indigo-200">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m-3-2.818.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight text-slate-900">貯金ノート</h1>
+          <p class="text-xs text-slate-500">端末内保存・個人情報不要</p>
+        </div>
+      </div>
+      <span class="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200/70 px-2.5 py-1 rounded-full">
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+        ローカル保存
+      </span>
+    </header>
+
+    <!-- サマリーカード（画面最上部） -->
+    <section class="bg-white rounded-3xl shadow-sm border border-slate-200/80 p-5 sm:p-7 mb-6">
+      <div class="flex items-start justify-between gap-4">
+        <div>
+          <p class="text-xs sm:text-sm font-medium text-slate-500 mb-1">現在の貯金総額</p>
+          <p id="total-balance" class="text-3xl sm:text-5xl font-bold tracking-tight text-slate-900 tabular-nums">¥0</p>
+        </div>
+        <button id="open-goal-btn" type="button" class="shrink-0 text-xs font-medium text-indigo-600 hover:text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-3 py-1.5 rounded-xl transition-colors">
+          目標を変更
+        </button>
+      </div>
+
+      <!-- 目標金額プログレスバー -->
+      <div class="mt-5 pt-5 border-t border-slate-100">
+        <div class="flex items-center justify-between text-xs sm:text-sm mb-2">
+          <span class="text-slate-600 font-medium">
+            目標 <span id="goal-amount-text" class="text-slate-900 font-semibold tabular-nums">¥1,000,000</span>
+          </span>
+          <span id="goal-percent-text" class="font-bold text-indigo-600 tabular-nums">0.0%</span>
+        </div>
+        <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+          <div id="goal-progress-bar" class="h-full bg-indigo-600 rounded-full transition-all duration-500 ease-out" style="width: 0%;"></div>
+        </div>
+        <p id="goal-remaining-text" class="text-xs text-slate-500 mt-2 tabular-nums">あと ¥1,000,000 で達成</p>
+      </div>
+
+      <!-- 累計貯金額・累計支出額 -->
+      <div class="grid grid-cols-2 gap-3 sm:gap-4 mt-5">
+        <div class="bg-slate-50 rounded-2xl p-3.5 sm:p-4 border border-slate-100">
+          <div class="flex items-center gap-1.5 text-xs font-medium text-slate-500 mb-1">
+            <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
+            累計貯金額
+          </div>
+          <p id="total-deposits" class="text-lg sm:text-xl font-bold text-slate-900 tabular-nums">¥0</p>
+        </div>
+        <div class="bg-slate-50 rounded-2xl p-3.5 sm:p-4 border border-slate-100">
+          <div class="flex items-center gap-1.5 text-xs font-medium text-slate-500 mb-1">
+            <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+            累計支出額
+          </div>
+          <p id="total-expenses" class="text-lg sm:text-xl font-bold text-rose-600 tabular-nums">¥0</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- タブナビゲーション -->
+    <nav class="bg-slate-200/70 p-1 rounded-2xl grid grid-cols-3 gap-1 mb-6" role="tablist">
+      <button type="button" data-tab="deposits" class="tab-btn py-2.5 px-2 rounded-xl text-xs sm:text-sm font-semibold transition-all bg-white text-slate-900 shadow-sm">
+        毎月の貯金
+      </button>
+      <button type="button" data-tab="expenses" class="tab-btn py-2.5 px-2 rounded-xl text-xs sm:text-sm font-semibold transition-all text-slate-600 hover:text-slate-900">
+        貯金からの支出
+      </button>
+      <button type="button" data-tab="history" class="tab-btn py-2.5 px-2 rounded-xl text-xs sm:text-sm font-semibold transition-all text-slate-600 hover:text-slate-900">
+        履歴・データ
+      </button>
+    </nav>
+
+    <!-- タブ1: 毎月の貯金（入金） -->
+    <section id="panel-deposits" class="tab-panel space-y-5">
+      <!-- 入力フォーム -->
+      <div class="bg-white rounded-3xl shadow-sm border border-slate-200/80 p-5 sm:p-6">
+        <div class="flex items-center justify-between mb-4">
+          <h2 id="deposit-form-title" class="text-base font-bold text-slate-900">貯金を記録する</h2>
+          <button id="deposit-cancel-edit" type="button" class="hidden text-xs font-medium text-slate-500 hover:text-slate-700 px-2.5 py-1 rounded-lg bg-slate-100">
+            編集をキャンセル
+          </button>
+        </div>
+        <form id="deposit-form" class="space-y-4">
+          <input type="hidden" id="deposit-edit-id">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="deposit-month" class="block text-xs font-medium text-slate-600 mb-1.5">対象月</label>
+              <input id="deposit-month" type="month" required class="w-full px-3.5 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none text-sm font-medium transition-all">
+            </div>
+            <div>
+              <label for="deposit-amount" class="block text-xs font-medium text-slate-600 mb-1.5">貯金額（円）</label>
+              <input id="deposit-amount" type="number" inputmode="numeric" min="1" step="1" value="60000" required placeholder="60000" class="w-full px-3.5 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none text-sm font-semibold tabular-nums transition-all">
+            </div>
+          </div>
+          <div>
+            <label for="deposit-note" class="block text-xs font-medium text-slate-600 mb-1.5">メモ（任意）</label>
+            <input id="deposit-note" type="text" placeholder="例：今月分、ボーナス加算など" class="w-full px-3.5 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none text-sm transition-all">
+          </div>
+          <button id="deposit-submit-btn" type="submit" class="w-full py-3.5 px-4 bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-semibold text-sm rounded-xl shadow-sm shadow-indigo-200 transition-all">
+            貯金を追加する
+          </button>
+        </form>
+      </div>
+
+      <!-- 月別貯金履歴 -->
+      <div class="bg-white rounded-3xl shadow-sm border border-slate-200/80 p-5 sm:p-6">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-sm font-bold text-slate-900">月別の貯金履歴</h3>
+          <span id="deposit-count" class="text-xs font-medium text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full tabular-nums">0件</span>
+        </div>
+        <div id="deposit-list" class="space-y-2.5">
+          <!-- JSで描画 -->
+        </div>
+      </div>
+    </section>
+
+    <!-- タブ2: 貯金からの支出 -->
+    <section id="panel-expenses" class="tab-panel hidden space-y-5">
+      <!-- 入力フォーム -->
+      <div class="bg-white rounded-3xl shadow-sm border border-slate-200/80 p-5 sm:p-6">
+        <div class="flex items-center justify-between mb-4">
+          <h2 id="expense-form-title" class="text-base font-bold text-slate-900">貯金からの支出を記録</h2>
+          <button id="expense-cancel-edit" type="button" class="hidden text-xs font-medium text-slate-500 hover:text-slate-700 px-2.5 py-1 rounded-lg bg-slate-100">
+            編集をキャンセル
+          </button>
+        </div>
+        <form id="expense-form" class="space-y-4">
+          <input type="hidden" id="expense-edit-id">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="expense-date" class="block text-xs font-medium text-slate-600 mb-1.5">日付</label>
+              <input id="expense-date" type="date" required class="w-full px-3.5 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none text-sm font-medium transition-all">
+            </div>
+            <div>
+              <label for="expense-category" class="block text-xs font-medium text-slate-600 mb-1.5">カテゴリ</label>
+              <select id="expense-category" class="w-full px-3.5 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none text-sm font-medium transition-all">
+                <option value="海外旅行">海外旅行</option>
+                <option value="一人暮らし">一人暮らし</option>
+                <option value="その他">その他</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="expense-title" class="block text-xs font-medium text-slate-600 mb-1.5">用途</label>
+              <input id="expense-title" type="text" required placeholder="例：海外旅行 航空券、ホテル代" class="w-full px-3.5 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none text-sm transition-all">
+            </div>
+            <div>
+              <label for="expense-amount" class="block text-xs font-medium text-slate-600 mb-1.5">金額（円）</label>
+              <input id="expense-amount" type="number" inputmode="numeric" min="1" step="1" required placeholder="例：45000" class="w-full px-3.5 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none text-sm font-semibold tabular-nums transition-all">
+            </div>
+          </div>
+          <button id="expense-submit-btn" type="submit" class="w-full py-3.5 px-4 bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white font-semibold text-sm rounded-xl shadow-sm transition-all">
+            支出を記録して差し引く
+          </button>
+        </form>
+      </div>
+
+      <!-- 支出履歴リスト -->
+      <div class="bg-white rounded-3xl shadow-sm border border-slate-200/80 p-5 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          <div class="flex items-center gap-2">
+            <h3 class="text-sm font-bold text-slate-900">支出履歴</h3>
+            <span id="expense-count" class="text-xs font-medium text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full tabular-nums">0件</span>
+          </div>
+          <!-- カテゴリフィルター -->
+          <div class="flex flex-wrap gap-1.5" id="expense-filters">
+            <button type="button" data-filter="すべて" class="filter-btn text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-900 text-white transition-colors">すべて</button>
+            <button type="button" data-filter="海外旅行" class="filter-btn text-xs font-medium px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 transition-colors">海外旅行</button>
+            <button type="button" data-filter="一人暮らし" class="filter-btn text-xs font-medium px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 transition-colors">一人暮らし</button>
+            <button type="button" data-filter="その他" class="filter-btn text-xs font-medium px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 transition-colors">その他</button>
+          </div>
+        </div>
+        <div id="expense-list" class="space-y-2.5">
+          <!-- JSで描画 -->
+        </div>
+      </div>
+    </section>
+
+    <!-- タブ3: 履歴・データ管理 -->
+    <section id="panel-history" class="tab-panel hidden space-y-5">
+      <!-- 全体の入出金タイムライン -->
+      <div class="bg-white rounded-3xl shadow-sm border border-slate-200/80 p-5 sm:p-6">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-base font-bold text-slate-900">入出金タイムライン</h2>
+          <span id="timeline-count" class="text-xs font-medium text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full tabular-nums">0件</span>
+        </div>
+        <div id="timeline-list" class="space-y-2.5 max-h-96 overflow-y-auto pr-1">
+          <!-- JSで描画 -->
+        </div>
+      </div>
+
+      <!-- バックアップ・データ管理 -->
+      <div class="bg-white rounded-3xl shadow-sm border border-slate-200/80 p-5 sm:p-6 space-y-4">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">データ管理・バックアップ</h2>
+          <p class="text-xs text-slate-500 mt-1">すべてのデータはこのブラウザ内（localStorage）にのみ保存されています。機種変更やキャッシュ消去に備えて定期的なバックアップをおすすめします。</p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+          <button id="export-btn" type="button" class="flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold text-sm border border-indigo-200/70 transition-colors">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" />
+            </svg>
+            バックアップ保存 (JSON)
+          </button>
+
+          <label class="flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 font-semibold text-sm border border-slate-200 cursor-pointer transition-colors">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5" />
+            </svg>
+            バックアップから復元
+            <input id="import-input" type="file" accept=".json,application/json" class="hidden">
+          </label>
+        </div>
+
+        <div class="pt-3 border-t border-slate-100 flex flex-col sm:flex-row gap-3">
+          <button id="sample-data-btn" type="button" class="flex-1 py-2.5 px-4 rounded-xl text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 transition-colors">
+            サンプルデータを入れて試す
+          </button>
+          <button id="reset-btn" type="button" class="flex-1 py-2.5 px-4 rounded-xl text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200/60 transition-colors">
+            全データをリセット
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- フッター -->
+    <footer class="mt-8 text-center text-xs text-slate-400">
+      <p>貯金ノート — 個人情報の入力・外部送信は一切ありません</p>
+    </footer>
+  </div>
+
+  <!-- 目標金額変更モーダル -->
+  <div id="goal-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 backdrop-blur-[2px] p-4">
+    <div class="bg-white rounded-3xl shadow-xl border border-slate-200 w-full max-w-sm p-6">
+      <h3 class="text-base font-bold text-slate-900 mb-1">目標金額を設定</h3>
+      <p class="text-xs text-slate-500 mb-4">一人暮らし費用や旅行資金などの目安を入力してください。</p>
+      <form id="goal-form" class="space-y-4">
+        <div>
+          <label for="goal-input" class="block text-xs font-medium text-slate-600 mb-1.5">目標金額（円）</label>
+          <input id="goal-input" type="number" inputmode="numeric" min="1" step="1" required class="w-full px-3.5 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none text-base font-bold tabular-nums">
+        </div>
+        <div class="flex gap-2.5">
+          <button id="goal-cancel-btn" type="button" class="flex-1 py-2.5 rounded-xl text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 transition-colors">
+            キャンセル
+          </button>
+          <button type="submit" class="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 transition-colors">
+            保存する
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 確認ダイアログモーダル（alert/confirm代替） -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 backdrop-blur-[2px] p-4">
+    <div class="bg-white rounded-3xl shadow-xl border border-slate-200 w-full max-w-sm p-6">
+      <h3 id="confirm-title" class="text-base font-bold text-slate-900 mb-2">確認</h3>
+      <p id="confirm-message" class="text-sm text-slate-600 mb-5 leading-relaxed"></p>
+      <div class="flex gap-2.5">
+        <button id="confirm-cancel-btn" type="button" class="flex-1 py-2.5 rounded-xl text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 transition-colors">
+          キャンセル
+        </button>
+        <button id="confirm-ok-btn" type="button" class="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 transition-colors">
+          OK
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- トースト通知 -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 hidden bg-slate-900 text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-full shadow-lg pointer-events-none">
+    保存しました
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ============================================================
+      // 定数・状態管理
+      // ============================================================
+      const STORAGE_KEY = 'chokin_note_data_v1';
+      const DEFAULT_GOAL = 1000000;
+
+      let state = {
+        goal: DEFAULT_GOAL,
+        deposits: [], // { id, month: 'YYYY-MM', amount: number, note: string, createdAt }
+        expenses: []  // { id, date: 'YYYY-MM-DD', category: string, title: string, amount: number, createdAt }
+      };
+
+      let activeTab = 'deposits';
+      let expenseFilter = 'すべて';
+      let confirmCallback = null;
+      let toastTimer = null;
+
+      // ============================================================
+      // ユーティリティ関数
+      // ============================================================
+      function formatYen(num) {
+        const val = Number(num) || 0;
+        const sign = val < 0 ? '-' : '';
+        return sign + '¥' + Math.abs(Math.round(val)).toLocaleString('ja-JP');
+      }
+
+      function formatMonth(monthStr) {
+        if (!monthStr) return '';
+        const [y, m] = monthStr.split('-');
+        return `${y}年${Number(m)}月`;
+      }
+
+      function formatDate(dateStr) {
+        if (!dateStr) return '';
+        const [y, m, d] = dateStr.split('-');
+        return `${y}/${m}/${d}`;
+      }
+
+      function generateId() {
+        return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+      }
+
+      function getCurrentMonth() {
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        return `${y}-${m}`;
+      }
+
+      function getTodayDate() {
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        const d = String(now.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      function escapeHTML(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function showToast(message) {
+        const toast = document.getElementById('toast');
+        toast.textContent = message;
+        toast.classList.remove('hidden', 'toast-enter');
+        void toast.offsetWidth; // reflow
+        toast.classList.add('toast-enter');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toast.classList.add('hidden');
+        }, 2400);
+      }
+
+      function openConfirm(title, message, okLabel, okDanger, onOk) {
+        const modal = document.getElementById('confirm-modal');
+        const okBtn = document.getElementById('confirm-ok-btn');
+        document.getElementById('confirm-title').textContent = title;
+        document.getElementById('confirm-message').textContent = message;
+        okBtn.textContent = okLabel || 'OK';
+        okBtn.className = okDanger
+          ? 'flex-1 py-2.5 rounded-xl text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 transition-colors'
+          : 'flex-1 py-2.5 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 transition-colors';
+        confirmCallback = onOk;
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      function closeConfirm() {
+        const modal = document.getElementById('confirm-modal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        confirmCallback = null;
+      }
+
+      // ============================================================
+      // localStorage 保存・読み込み
+      // ============================================================
+      function loadData() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            state.goal = Number(parsed.goal) > 0 ? Number(parsed.goal) : DEFAULT_GOAL;
+            state.deposits = Array.isArray(parsed.deposits) ? parsed.deposits : [];
+            state.expenses = Array.isArray(parsed.expenses) ? parsed.expenses : [];
+          }
+        } catch (err) {
+          console.error('データ読み込みエラー:', err);
+          showToast('データの読み込みに失敗しました');
+        }
+      }
+
+      function saveData() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (err) {
+          console.error('データ保存エラー:', err);
+          showToast('保存に失敗しました（容量上限など）');
+        }
+      }
+
+      // ============================================================
+      // 描画処理
+      // ============================================================
+      function getCategoryBadgeClass(category) {
+        if (category === '海外旅行') {
+          return 'bg-sky-50 text-sky-700 border-sky-200/70';
+        }
+        if (category === '一人暮らし') {
+          return 'bg-amber-50 text-amber-700 border-amber-200/70';
+        }
+        return 'bg-slate-100 text-slate-600 border-slate-200/70';
+      }
+
+      function renderSummary() {
+        const totalDeposits = state.deposits.reduce((sum, d) => sum + (Number(d.amount) || 0), 0);
+        const totalExpenses = state.expenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+        const balance = totalDeposits - totalExpenses;
+        const goal = state.goal > 0 ? state.goal : DEFAULT_GOAL;
+        const rawPercent = (balance / goal) * 100;
+        const displayPercent = Math.max(0, rawPercent);
+        const barWidth = Math.min(100, displayPercent);
+        const remaining = goal - balance;
+
+        const balanceEl = document.getElementById('total-balance');
+        balanceEl.textContent = formatYen(balance);
+        balanceEl.className = balance < 0
+          ? 'text-3xl sm:text-5xl font-bold tracking-tight text-rose-600 tabular-nums'
+          : 'text-3xl sm:text-5xl font-bold tracking-tight text-slate-900 tabular-nums';
+
+        document.getElementById('total-deposits').textContent = formatYen(totalDeposits);
+        document.getElementById('total-expenses').textContent = formatYen(totalExpenses);
+        document.getElementById('goal-amount-text').textContent = formatYen(goal);
+        document.getElementById('goal-percent-text').textContent = displayPercent.toFixed(1) + '%';
+        document.getElementById('goal-progress-bar').style.width = barWidth + '%';
+
+        const remainingEl = document.getElementById('goal-remaining-text');
+        if (remaining <= 0) {
+          remainingEl.textContent = '目標金額を達成しました！';
+          remainingEl.className = 'text-xs font-semibold text-emerald-600 mt-2';
+        } else {
+          remainingEl.textContent = `あと ${formatYen(remaining)} で達成`;
+          remainingEl.className = 'text-xs text-slate-500 mt-2 tabular-nums';
+        }
+      }
+
+      function renderDeposits() {
+        const listEl = document.getElementById('deposit-list');
+        const countEl = document.getElementById('deposit-count');
+        const sorted = [...state.deposits].sort((a, b) => {
+          if (b.month !== a.month) return b.month.localeCompare(a.month);
+          return (b.createdAt || 0) - (a.createdAt || 0);
+        });
+
+        countEl.textContent = `${sorted.length}件`;
+
+        if (sorted.length === 0) {
+          listEl.innerHTML = `
+            <div class="text-center py-10 px-4 text-slate-400">
+              <p class="text-sm font-medium text-slate-500">まだ貯金記録がありません</p>
+              <p class="text-xs mt-1">上のフォームから毎月の貯金額を追加してください。</p>
+            </div>
+          `;
+          return;
+        }
+
+        listEl.innerHTML = sorted.map(item => `
+          <div class="flex items-center justify-between gap-3 p-3.5 sm:p-4 rounded-2xl bg-slate-50/80 border border-slate-100 hover:border-slate-200 transition-colors">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-sm font-bold text-slate-900">${escapeHTML(formatMonth(item.month))}</span>
+                ${item.note ? `<span class="text-xs text-slate-500 truncate max-w-[180px] sm:max-w-[260px]">${escapeHTML(item.note)}</span>` : ''}
+              </div>
+              <p class="text-base sm:text-lg font-bold text-indigo-600 tabular-nums mt-0.5">+${formatYen(item.amount)}</p>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" data-action="edit-deposit" data-id="${escapeHTML(item.id)}" class="p-2 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition-colors" aria-label="編集">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125" />
+                </svg>
+              </button>
+              <button type="button" data-action="delete-deposit" data-id="${escapeHTML(item.id)}" class="p-2 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors" aria-label="削除">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      function renderExpenses() {
+        const listEl = document.getElementById('expense-list');
+        const countEl = document.getElementById('expense-count');
+        const filtered = state.expenses
+          .filter(e => expenseFilter === 'すべて' || e.category === expenseFilter)
+          .sort((a, b) => {
+            if (b.date !== a.date) return b.date.localeCompare(a.date);
+            return (b.createdAt || 0) - (a.createdAt || 0);
+          });
+
+        countEl.textContent = `${filtered.length}件`;
+
+        if (filtered.length === 0) {
+          listEl.innerHTML = `
+            <div class="text-center py-10 px-4 text-slate-400">
+              <p class="text-sm font-medium text-slate-500">${expenseFilter === 'すべて' ? 'まだ支出記録がありません' : `「${escapeHTML(expenseFilter)}」の支出はありません`}</p>
+              <p class="text-xs mt-1">海外旅行の航空券・ホテル代など、貯金から出した分を記録できます。</p>
+            </div>
+          `;
+          return;
+        }
+
+        listEl.innerHTML = filtered.map(item => `
+          <div class="flex items-center justify-between gap-3 p-3.5 sm:p-4 rounded-2xl bg-slate-50/80 border border-slate-100 hover:border-slate-200 transition-colors">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 flex-wrap mb-1">
+                <span class="text-xs font-medium text-slate-500 tabular-nums">${escapeHTML(formatDate(item.date))}</span>
+                <span class="text-[11px] font-semibold px-2 py-0.5 rounded-md border ${getCategoryBadgeClass(item.category)}">${escapeHTML(item.category)}</span>
+              </div>
+              <p class="text-sm font-bold text-slate-900 truncate">${escapeHTML(item.title)}</p>
+              <p class="text-base sm:text-lg font-bold text-rose-600 tabular-nums mt-0.5">-${formatYen(item.amount)}</p>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" data-action="edit-expense" data-id="${escapeHTML(item.id)}" class="p-2 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition-colors" aria-label="編集">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125" />
+                </svg>
+              </button>
+              <button type="button" data-action="delete-expense" data-id="${escapeHTML(item.id)}" class="p-2 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors" aria-label="削除">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      function renderTimeline() {
+        const listEl = document.getElementById('timeline-list');
+        const countEl = document.getElementById('timeline-count');
+
+        const events = [
+          ...state.deposits.map(d => ({
+            type: 'deposit',
+            sortKey: d.month + '-01',
+            createdAt: d.createdAt || 0,
+            dateLabel: formatMonth(d.month),
+            title: d.note ? `貯金（${d.note}）` : '毎月の貯金',
+            badge: '入金',
+            amount: Number(d.amount) || 0
+          })),
+          ...state.expenses.map(e => ({
+            type: 'expense',
+            sortKey: e.date,
+            createdAt: e.createdAt || 0,
+            dateLabel: formatDate(e.date),
+            title: e.title,
+            badge: e.category,
+            amount: Number(e.amount) || 0
+          }))
+        ].sort((a, b) => {
+          if (b.sortKey !== a.sortKey) return b.sortKey.localeCompare(a.sortKey);
+          return b.createdAt - a.createdAt;
+        });
+
+        countEl.textContent = `${events.length}件`;
+
+        if (events.length === 0) {
+          listEl.innerHTML = `
+            <div class="text-center py-8 text-slate-400">
+              <p class="text-sm font-medium text-slate-500">まだ履歴がありません</p>
+            </div>
+          `;
+          return;
+        }
+
+        listEl.innerHTML = events.map(ev => {
+          const isDeposit = ev.type === 'deposit';
+          return `
+            <div class="flex items-center justify-between gap-3 p-3 rounded-2xl bg-slate-50/80 border border-slate-100">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 mb-0.5">
+                  <span class="text-xs text-slate-500 tabular-nums">${escapeHTML(ev.dateLabel)}</span>
+                  <span class="text-[10px] font-semibold px-2 py-0.5 rounded-md border ${isDeposit ? 'bg-indigo-50 text-indigo-700 border-indigo-200/70' : getCategoryBadgeClass(ev.badge)}">${escapeHTML(ev.badge)}</span>
+                </div>
+                <p class="text-sm font-semibold text-slate-800 truncate">${escapeHTML(ev.title)}</p>
+              </div>
+              <span class="shrink-0 text-sm sm:text-base font-bold tabular-nums ${isDeposit ? 'text-indigo-600' : 'text-rose-600'}">
+                ${isDeposit ? '+' : '-'}${formatYen(ev.amount)}
+              </span>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderAll() {
+        renderSummary();
+        renderDeposits();
+        renderExpenses();
+        renderTimeline();
+      }
+
+      // ============================================================
+      // タブ切り替え
+      // ============================================================
+      function switchTab(tabName) {
+        activeTab = tabName;
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+          const isActive = btn.dataset.tab === tabName;
+          btn.className = isActive
+            ? 'tab-btn py-2.5 px-2 rounded-xl text-xs sm:text-sm font-semibold transition-all bg-white text-slate-900 shadow-sm'
+            : 'tab-btn py-2.5 px-2 rounded-xl text-xs sm:text-sm font-semibold transition-all text-slate-600 hover:text-slate-900';
+        });
+        document.querySelectorAll('.tab-panel').forEach(panel => {
+          panel.classList.toggle('hidden', panel.id !== `panel-${tabName}`);
+        });
+      }
+
+      // ============================================================
+      // フォーム編集リセット
+      // ============================================================
+      function resetDepositForm() {
+        document.getElementById('deposit-edit-id').value = '';
+        document.getElementById('deposit-month').value = getCurrentMonth();
+        document.getElementById('deposit-amount').value = '60000';
+        document.getElementById('deposit-note').value = '';
+        document.getElementById('deposit-form-title').textContent = '貯金を記録する';
+        document.getElementById('deposit-submit-btn').textContent = '貯金を追加する';
+        document.getElementById('deposit-cancel-edit').classList.add('hidden');
+      }
+
+      function resetExpenseForm() {
+        document.getElementById('expense-edit-id').value = '';
+        document.getElementById('expense-date').value = getTodayDate();
+        document.getElementById('expense-category').value = '海外旅行';
+        document.getElementById('expense-title').value = '';
+        document.getElementById('expense-amount').value = '';
+        document.getElementById('expense-form-title').textContent = '貯金からの支出を記録';
+        document.getElementById('expense-submit-btn').textContent = '支出を記録して差し引く';
+        document.getElementById('expense-cancel-edit').classList.add('hidden');
+      }
+
+      // ============================================================
+      // イベントリスナー登録
+      // ============================================================
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      // 貯金フォーム送信
+      document.getElementById('deposit-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const editId = document.getElementById('deposit-edit-id').value;
+        const month = document.getElementById('deposit-month').value;
+        const amount = Number(document.getElementById('deposit-amount').value);
+        const note = document.getElementById('deposit-note').value.trim();
+
+        if (!month || !amount || amount <= 0) {
+          showToast('対象月と正しい金額を入力してください');
+          return;
+        }
+
+        const commitSave = (overwriteId) => {
+          if (overwriteId) {
+            const idx = state.deposits.findIndex(d => d.id === overwriteId);
+            if (idx !== -1) {
+              state.deposits[idx] = { ...state.deposits[idx], month, amount, note };
+            }
+          } else {
+            state.deposits.push({ id: generateId(), month, amount, note, createdAt: Date.now() });
+          }
+          saveData();
+          renderAll();
+          resetDepositForm();
+          showToast(overwriteId ? '貯金記録を更新しました' : '貯金を保存しました');
+        };
+
+        if (editId) {
+          commitSave(editId);
+          return;
+        }
+
+        // 同じ月が既にある場合は上書き確認
+        const existing = state.deposits.find(d => d.month === month);
+        if (existing) {
+          openConfirm(
+            '同じ月の記録があります',
+            `${formatMonth(month)}の記録（${formatYen(existing.amount)}）が既にあります。新しい内容で上書きしますか？`,
+            '上書きする',
+            false,
+            () => commitSave(existing.id)
+          );
+        } else {
+          commitSave(null);
+        }
+      });
+
+      document.getElementById('deposit-cancel-edit').addEventListener('click', resetDepositForm);
+
+      // 貯金リスト操作（編集・削除）
+      document.getElementById('deposit-list').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const { action, id } = btn.dataset;
+        const item = state.deposits.find(d => d.id === id);
+        if (!item) return;
+
+        if (action === 'edit-deposit') {
+          document.getElementById('deposit-edit-id').value = item.id;
+          document.getElementById('deposit-month').value = item.month;
+          document.getElementById('deposit-amount').value = item.amount;
+          document.getElementById('deposit-note').value = item.note || '';
+          document.getElementById('deposit-form-title').textContent = '貯金記録を編集';
+          document.getElementById('deposit-submit-btn').textContent = '変更を保存する';
+          document.getElementById('deposit-cancel-edit').classList.remove('hidden');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        } else if (action === 'delete-deposit') {
+          openConfirm(
+            '貯金記録を削除',
+            `${formatMonth(item.month)}（${formatYen(item.amount)}）の記録を削除しますか？`,
+            '削除する',
+            true,
+            () => {
+              state.deposits = state.deposits.filter(d => d.id !== id);
+              saveData();
+              renderAll();
+              showToast('削除しました');
+            }
+          );
+        }
+      });
+
+      // 支出フォーム送信
+      document.getElementById('expense-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const editId = document.getElementById('expense-edit-id').value;
+        const date = document.getElementById('expense-date').value;
+        const category = document.getElementById('expense-category').value;
+        const title = document.getElementById('expense-title').value.trim();
+        const amount = Number(document.getElementById('expense-amount').value);
+
+        if (!date || !title || !amount || amount <= 0) {
+          showToast('日付・用途・正しい金額を入力してください');
+          return;
+        }
+
+        if (editId) {
+          const idx = state.expenses.findIndex(x => x.id === editId);
+          if (idx !== -1) {
+            state.expenses[idx] = { ...state.expenses[idx], date, category, title, amount };
+          }
+          showToast('支出記録を更新しました');
+        } else {
+          state.expenses.push({ id: generateId(), date, category, title, amount, createdAt: Date.now() });
+          showToast('支出を記録しました');
+        }
+
+        saveData();
+        renderAll();
+        resetExpenseForm();
+      });
+
+      document.getElementById('expense-cancel-edit').addEventListener('click', resetExpenseForm);
+
+      // 支出カテゴリフィルター
+      document.getElementById('expense-filters').addEventListener('click', (e) => {
+        const btn = e.target.closest('.filter-btn');
+        if (!btn) return;
+        expenseFilter = btn.dataset.filter;
+        document.querySelectorAll('.filter-btn').forEach(b => {
+          const active = b.dataset.filter === expenseFilter;
+          b.className = active
+            ? 'filter-btn text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-900 text-white transition-colors'
+            : 'filter-btn text-xs font-medium px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 transition-colors';
+        });
+        renderExpenses();
+      });
+
+      // 支出リスト操作（編集・削除）
+      document.getElementById('expense-list').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const { action, id } = btn.dataset;
+        const item = state.expenses.find(x => x.id === id);
+        if (!item) return;
+
+        if (action === 'edit-expense') {
+          document.getElementById('expense-edit-id').value = item.id;
+          document.getElementById('expense-date').value = item.date;
+          document.getElementById('expense-category').value = item.category;
+          document.getElementById('expense-title').value = item.title;
+          document.getElementById('expense-amount').value = item.amount;
+          document.getElementById('expense-form-title').textContent = '支出記録を編集';
+          document.getElementById('expense-submit-btn').textContent = '変更を保存する';
+          document.getElementById('expense-cancel-edit').classList.remove('hidden');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        } else if (action === 'delete-expense') {
+          openConfirm(
+            '支出記録を削除',
+            `「${item.title}」（${formatYen(item.amount)}）を削除しますか？`,
+            '削除する',
+            true,
+            () => {
+              state.expenses = state.expenses.filter(x => x.id !== id);
+              saveData();
+              renderAll();
+              showToast('削除しました');
+            }
+          );
+        }
+      });
+
+      // 目標金額モーダル
+      document.getElementById('open-goal-btn').addEventListener('click', () => {
+        document.getElementById('goal-input').value = state.goal;
+        const modal = document.getElementById('goal-modal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      });
+
+      document.getElementById('goal-cancel-btn').addEventListener('click', () => {
+        const modal = document.getElementById('goal-modal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      });
+
+      document.getElementById('goal-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const val = Number(document.getElementById('goal-input').value);
+        if (!val || val <= 0) {
+          showToast('正しい目標金額を入力してください');
+          return;
+        }
+        state.goal = Math.round(val);
+        saveData();
+        renderSummary();
+        const modal = document.getElementById('goal-modal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        showToast('目標金額を更新しました');
+      });
+
+      // 確認モーダルボタン
+      document.getElementById('confirm-cancel-btn').addEventListener('click', closeConfirm);
+      document.getElementById('confirm-ok-btn').addEventListener('click', () => {
+        const cb = confirmCallback;
+        closeConfirm();
+        if (typeof cb === 'function') cb();
+      });
+
+      // JSON エクスポート
+      document.getElementById('export-btn').addEventListener('click', () => {
+        try {
+          const payload = {
+            app: '貯金ノート',
+            version: 1,
+            exportedAt: new Date().toISOString(),
+            data: state
+          };
+          const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `chokin-note-backup-${getTodayDate()}.json`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          showToast('バックアップを保存しました');
+        } catch (err) {
+          console.error(err);
+          showToast('エクスポートに失敗しました');
+        }
+      });
+
+      // JSON インポート
+      document.getElementById('import-input').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          try {
+            const parsed = JSON.parse(event.target.result);
+            const imported = parsed.data ? parsed.data : parsed;
+            if (!Array.isArray(imported.deposits) || !Array.isArray(imported.expenses)) {
+              throw new Error('形式が不正です');
+            }
+            openConfirm(
+              'データを復元しますか？',
+              '現在のデータはバックアップファイルの内容で上書きされます。',
+              '復元する',
+              false,
+              () => {
+                state.goal = Number(imported.goal) > 0 ? Number(imported.goal) : DEFAULT_GOAL;
+                state.deposits = imported.deposits;
+                state.expenses = imported.expenses;
+                saveData();
+                renderAll();
+                showToast('データを復元しました');
+              }
+            );
+          } catch (err) {
+            console.error(err);
+            showToast('バックアップファイルを読み込めませんでした');
+          } finally {
+            e.target.value = '';
+          }
+        };
+        reader.readAsText(file);
+      });
+
+      // サンプルデータ挿入
+      document.getElementById('sample-data-btn').addEventListener('click', () => {
+        openConfirm(
+          'サンプルデータを読み込みますか？',
+          '毎月の貯金（60,000円）と海外旅行の航空券・ホテル代などのサンプルを追加します。',
+          '追加して試す',
+          false,
+          () => {
+            state.deposits = [
+              { id: generateId(), month: '2026-09', amount: 60000, note: '通常貯金', createdAt: Date.now() - 40000 },
+              { id: generateId(), month: '2026-10', amount: 60000, note: '通常貯金', createdAt: Date.now() - 30000 },
+              { id: generateId(), month: '2026-11', amount: 60000, note: '通常貯金', createdAt: Date.now() - 20000 },
+              { id: generateId(), month: '2026-12', amount: 90000, note: '冬ボーナス少し追加', createdAt: Date.now() - 10000 }
+            ];
+            state.expenses = [
+              { id: generateId(), date: '2026-12-10', category: '海外旅行', title: '2月海外旅行 往復航空券', amount: 68000, createdAt: Date.now() - 5000 },
+              { id: generateId(), date: '2026-12-18', category: '海外旅行', title: 'ホテル代（3泊分）', amount: 42000, createdAt: Date.now() - 2000 }
+            ];
+            saveData();
+            renderAll();
+            showToast('サンプルデータを追加しました');
+          }
+        );
+      });
+
+      // 全データリセット
+      document.getElementById('reset-btn').addEventListener('click', () => {
+        openConfirm(
+          '全データをリセット',
+          '保存されているすべての貯金・支出履歴を削除します。この操作は元に戻せません。',
+          'リセットする',
+          true,
+          () => {
+            state = { goal: DEFAULT_GOAL, deposits: [], expenses: [] };
+            saveData();
+            renderAll();
+            resetDepositForm();
+            resetExpenseForm();
+            showToast('全データをリセットしました');
+          }
+        );
+      });
+
+      // 初期化
+      loadData();
+      resetDepositForm();
+      resetExpenseForm();
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
